@@ -28,8 +28,8 @@ The app URL must be a loopback origin. Running the guest test separately allows 
 
 | Test | Checks |
 |---|---|
-| Private audio | Create a private chat, send a message, clear its unread badge, accept a call, receive audio in both directions and record call history after leaving. |
-| Group video | Create a group, join from an online session and a later login, receive video and audio in each browser, send chat during a call, keep media through navigation, leave individually, end as host, and check duration and attendance in history. |
+| Private audio | Create a private chat, send a message, clear its unread badge, accept a call, receive audio in both directions, mute and resume the microphone, and record call history after leaving. |
+| Group video | Create a group, join from an online session and a later login, receive video and audio in each browser, disable and re-enable a camera, share a synthetic display, verify a separate screen stream on both receiving clients, send chat during a call, keep media through navigation, leave individually, end as host, and check duration and attendance in history. |
 | Member scope | Check that a connected nonmember receives no private WebSocket event, has no group or call entry, and cannot read messages, open the call or obtain a seat. Check that a regular member cannot end the call for everyone. |
 | Ticket guest | Invite a guest from an assigned ticket, require admission, receive video and audio, leave, record history and reject the consumed invitation. Verify that the guest cannot access agent chat. |
 | Widget audio | Start a new conversation in the real widget, request a call, accept from the agent view, join in a new tab, verify audio in both directions and return to the website chat. |

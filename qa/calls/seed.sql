@@ -33,12 +33,15 @@ INSERT INTO users (type, email, first_name, last_name)
 VALUES ('contact', 'calls-qa-customer@example.test', 'Call QA', 'Customer')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO inboxes (uuid, name, channel, config)
-VALUES ('40db5a8b-14f4-4c98-b52d-df18a7efd390', 'Call QA Inbox', 'livechat',
+-- Live chat supplies an empty sender string on creation. The inbox reader
+-- decodes this column into a non-nullable Go string even on non-mail inboxes.
+INSERT INTO inboxes (uuid, name, channel, "from", config)
+VALUES ('40db5a8b-14f4-4c98-b52d-df18a7efd390', 'Call QA Inbox', 'livechat', '',
     '{"brand_name":"Support","theme":"light","language":"en-US","session_duration":"4h",
       "visitors":{"allow_start_conversation":true,"start_conversation_button_text":"Ask for support"},
       "users":{"allow_start_conversation":true,"start_conversation_button_text":"Ask for support"}}'::jsonb)
-ON CONFLICT (uuid) DO NOTHING;
+ON CONFLICT (uuid) DO UPDATE SET "from" = EXCLUDED."from"
+WHERE inboxes."from" IS NULL AND inboxes.channel = 'livechat';
 
 INSERT INTO conversations (
     uuid, inbox_id, contact_id, assigned_user_id, status_id, subject,

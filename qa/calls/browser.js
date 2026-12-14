@@ -106,8 +106,11 @@ async function mediaSnapshot(page) {
     const videos = grid?.querySelectorAll('[data-testid="call-participant"] video') ?? []
     const localVideo = grid?.querySelector('[data-local="true"] video')
     const remoteVideos = grid?.querySelectorAll('[data-local="false"] video') ?? []
+    const shared = document.querySelector('[data-testid="call-focused"] video')
+    const sharedId = shared && trackId(shared, 'video')
     const audio = document.querySelectorAll('[data-testid="call-audio"]')
     const trackIds = [
+      sharedId,
       ...Array.from(remoteVideos, (element) => trackId(element, 'video')),
       ...Array.from(audio, (element) => trackId(element, 'audio'))
     ].filter(Boolean)
@@ -120,7 +123,7 @@ async function mediaSnapshot(page) {
       for (const report of reports.values()) {
         if (report.type !== 'inbound-rtp' || !trackIds.includes(report.trackIdentifier)) continue
         received[report.trackIdentifier] = {
-          kind: report.kind,
+          kind: report.trackIdentifier === sharedId ? 'screen' : report.kind,
           bytes: report.bytesReceived,
           units: report.kind === 'video' ? report.framesDecoded : report.totalSamplesReceived
         }
@@ -129,6 +132,7 @@ async function mediaSnapshot(page) {
     return {
       tiles: grid?.querySelectorAll('[data-testid="call-participant"]').length ?? 0,
       localVideo: !!localVideo && !!trackId(localVideo, 'video'),
+      sharedVideo: !!sharedId,
       videoElements: videos.length,
       audioElements: audio.length,
       received
@@ -136,7 +140,9 @@ async function mediaSnapshot(page) {
   })
 }
 
-export async function proveMedia(pages, { video, name }) {
+// During a screen share the first browser presents. All other browsers must
+// decode an additional stream, separate from the camera tiles in the grid.
+export async function proveMedia(pages, { video, name, sharing = false }) {
   const remoteCount = pages.length - 1
   let previous = await Promise.all(pages.map(mediaSnapshot))
   let summaries = []
@@ -151,6 +157,8 @@ export async function proveMedia(pages, { video, name }) {
         return {
           tiles: sample.tiles,
           localVideo: sample.localVideo,
+          sharedVideo: sample.sharedVideo,
+          advancingScreen: advancing.filter((kind) => kind === 'screen').length,
           videoElements: sample.videoElements,
           audioElements: sample.audioElements,
           advancingAudio: advancing.filter((kind) => kind === 'audio').length,
@@ -158,9 +166,11 @@ export async function proveMedia(pages, { video, name }) {
         }
       })
       previous = samples
-      return summaries.every((summary) =>
+      return summaries.every((summary, index) =>
         summary.tiles === pages.length &&
         summary.localVideo === video &&
+        summary.sharedVideo === sharing &&
+        summary.advancingScreen === (sharing && index > 0 ? 1 : 0) &&
         summary.videoElements === (video ? pages.length : 0) &&
         summary.audioElements === remoteCount &&
         summary.advancingAudio === remoteCount &&
@@ -169,6 +179,9 @@ export async function proveMedia(pages, { video, name }) {
   } finally {
     const dir = new URL('./test-results/', import.meta.url)
     await mkdir(dir, { recursive: true })
+    console.log('Media', name, JSON.stringify(summaries.map((sample) => ({
+      audio: sample.advancingAudio, camera: sample.advancingVideo, screen: sample.advancingScreen
+    }))))
     await writeFile(new URL(name + '.json', dir), JSON.stringify(summaries, null, 2) + '\n')
   }
 }

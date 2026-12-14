@@ -102,6 +102,13 @@ test('private chat and a two-person audio call', { timeout: 100000 }, async (t) 
   await joinCall(peer.page, 'call-accept')
   await waitActive(host, call, 2)
   await proveMedia([host.page, peer.page], { video: false, name: 'direct-audio' })
+  const microphone = host.page.getByTestId('call-microphone')
+  const muted = peer.page.locator('[data-local="false"] [aria-label="Muted"]')
+  await microphone.click()
+  await muted.waitFor()
+  await microphone.click()
+  await muted.waitFor({ state: 'hidden' })
+  await proveMedia([host.page, peer.page], { video: false, name: 'direct-unmuted' })
 
   await peer.page.getByTestId('call-leave').click()
   await Promise.all([host, peer].map(({ page }) => dock(page).waitFor({ state: 'hidden' })))
@@ -132,6 +139,26 @@ test('three-person video, late join, chat during the call, history and member sc
   await joinCall(late.page, 'chat-active-call-join')
   await waitActive(host, call, 3)
   await proveMedia([host.page, peer.page, late.page], { video: true, name: 'group-video' })
+
+  const otherPages = [peer.page, late.page]
+  const camera = host.page.getByTestId('call-camera')
+  await camera.click()
+  for (const page of otherPages) {
+    const hostTile = page.locator('[data-local="false"]').filter({ hasText: host.name })
+    await hostTile.waitFor()
+    await hostTile.locator('video').waitFor({ state: 'detached' })
+  }
+  await camera.click()
+  const screen = host.page.getByTestId('call-screen-share')
+  await screen.click()
+  await proveMedia([host.page, ...otherPages], { video: true, sharing: true, name: 'group-screen' })
+  for (const page of otherPages) {
+    assert.ok(await page.getByTestId('call-screen-share').isDisabled())
+  }
+  await screen.click()
+  for (const page of [host.page, ...otherPages]) {
+    await page.getByTestId('call-focused').waitFor({ state: 'hidden' })
+  }
 
   await host.page.getByTestId('call-compact').click()
   const message = 'Group QA during video ' + randomUUID()

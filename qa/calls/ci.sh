@@ -59,6 +59,10 @@ docker run -d --name "$rtc_name" --network host \
 wait_for_http() {
   for _ in $(seq 1 60); do
     if curl --silent --fail --max-time 2 "$1" >/dev/null; then return 0; fi
+    if [ -n "$server_pid" ] && ! kill -0 "$server_pid" 2>/dev/null; then
+      echo "::error::LibreDesk stopped during startup"
+      return 1
+    fi
     sleep 1
   done
   echo "::error::Timed out waiting for $1"
@@ -79,6 +83,8 @@ curl -fsS "$CALLS_BASE_URL/api/v1/config" | node -e '
   for (const key of ["collaboration.enabled", "calls.enabled", "calls.guests"]) {
     if (flags[key] !== true) throw Error(key+" was not enabled")
   }'
-npm --prefix qa/calls run smoke
-npm --prefix qa/calls run guest
-npm --prefix qa/calls run widget
+result=0
+for scenario in smoke guest widget; do
+  npm --prefix qa/calls run "$scenario" || result=1
+done
+test "$result" -eq 0
