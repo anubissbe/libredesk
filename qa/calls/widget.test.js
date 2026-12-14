@@ -7,7 +7,8 @@ const inbox = '40db5a8b-14f4-4c98-b52d-df18a7efd390'
 test('embedded website chat requests audio and hands off to the customer tab', { timeout: 125000 }, async (t) => {
   const browser = await launch()
   t.after(() => browser.close())
-  const agent = await login(browser, 1)
+  // Use an independent agent so an interrupted ticket test cannot hold this seat.
+  const agent = await login(browser, 4)
   const visitor = await newBrowser(browser)
   const host = agent.page
   const site = visitor.page

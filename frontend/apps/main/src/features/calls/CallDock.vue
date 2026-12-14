@@ -319,8 +319,8 @@ function setLayout() {
   </Teleport>
 
   <Dialog :open="!!calls.prejoin" @update:open="(open) => { if (!open) closePrejoin() }">
-    <DialogContent v-if="calls.prejoin" class="max-h-[90dvh] overflow-y-auto" data-testid="call-prejoin">
-      <DialogHeader>
+    <DialogContent v-if="calls.prejoin" class="max-h-[90dvh] overflow-y-auto">
+      <DialogHeader data-testid="call-prejoin">
         <DialogTitle>{{ calls.prejoin.call ? 'Join ' + callTitle(calls.prejoin.call) : 'Start a ' + calls.prejoin.mode + ' call' }}</DialogTitle>
         <DialogDescription>Choose your devices before joining.</DialogDescription>
       </DialogHeader>
@@ -400,10 +400,13 @@ function setLayout() {
 }
 
 .dock-guest {
-  position: relative;
-  margin: 0.75rem auto;
+  /* The dock is teleported after the full-height app. Keep guest video in
+     the viewport so adaptive streaming can subscribe to incoming tracks. */
+  position: fixed;
+  inset: 0;
+  margin: auto;
   width: min(67rem, calc(100vw - 1.5rem));
-  height: min(45rem, calc(100dvh - 6rem));
+  height: min(45rem, calc(100dvh - 1.5rem));
 }
 
 .call-grid {

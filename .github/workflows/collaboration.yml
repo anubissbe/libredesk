@@ -89,7 +89,7 @@ jobs:
           LIBREDESK_CALLS__MAX_PARTICIPANTS: '3'
           LIBREDESK_CALLS__PUBLIC_URL: ws://127.0.0.1:7880
           LIBREDESK_CALLS__SERVICE_URL: http://127.0.0.1:7880
-          CALLS_BASE_URL: http://127.0.0.1:9000
+          CALLS_BASE_URL: http://localhost:9000
           DB_CONTAINER: ${{ job.services.db.id }}
         run: bash qa/calls/ci.sh
       - name: Save media counters only

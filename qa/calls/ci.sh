@@ -6,7 +6,7 @@ test "${GITHUB_REPOSITORY:-}" = anubissbe/libredesk
 test "${GITHUB_REF:-}" = refs/heads/feature/integrated-chat-calls
 test "$LIBREDESK_DB__DATABASE" = libredesk_calls_test
 test "$LIBREDESK_DB__HOST" = 127.0.0.1
-test "$CALLS_BASE_URL" = http://127.0.0.1:9000
+test "$CALLS_BASE_URL" = http://localhost:9000
 test -n "$DB_CONTAINER"
 test ! -f config.toml
 umask 077

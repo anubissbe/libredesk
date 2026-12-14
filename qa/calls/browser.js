@@ -3,8 +3,11 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 
-export const baseURL = new URL(process.env.CALLS_BASE_URL ?? 'http://127.0.0.1:9000')
+export const baseURL = new URL(process.env.CALLS_BASE_URL ?? 'http://localhost:9000')
 assert.match(baseURL.origin, /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/)
+if (baseURL.protocol === 'http:') {
+  assert.equal(baseURL.hostname, 'localhost', 'LibreDesk accepts HTTP agent WebSockets on localhost')
+}
 
 const password = 'LibreDesk-QA-only!2026'
 const websocketNames = new Set(['chat.updated', 'call.updated'])
@@ -44,6 +47,15 @@ export async function newBrowser(browser) {
 
   const page = await context.newPage()
   const events = []
+  page.on('response', (response) => {
+    const url = new URL(response.url())
+    if (url.origin !== baseURL.origin || response.status() < 400) return
+    // Report failed application requests without logging IDs, queries or bodies.
+    if (/^\/api\/v1\/(?:calls|guest|conversations|chats|widget)\//.test(url.pathname)) {
+      console.log('HTTP', response.status(), response.request().method(),
+        url.pathname.replace(/[0-9a-f-]{36}/gi, ':id'))
+    }
+  })
   let agentSocket
   page.on('websocket', (socket) => {
     if (new URL(socket.url()).pathname !== '/ws') return

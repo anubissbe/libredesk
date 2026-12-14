@@ -17,12 +17,12 @@ npm --prefix qa/calls exec -- playwright install --with-deps chromium
 The fixture creates four synthetic agents and one synthetic customer with a ticket assigned to the first agent. The browser tests sign in through the regular login form. Use the fixture only in a disposable database.
 
 ```sh
-CALLS_BASE_URL=http://127.0.0.1:9000 npm --prefix qa/calls run smoke
-CALLS_BASE_URL=http://127.0.0.1:9000 npm --prefix qa/calls run guest
-CALLS_BASE_URL=http://127.0.0.1:9000 npm --prefix qa/calls run widget
+CALLS_BASE_URL=http://localhost:9000 npm --prefix qa/calls run smoke
+CALLS_BASE_URL=http://localhost:9000 npm --prefix qa/calls run guest
+CALLS_BASE_URL=http://localhost:9000 npm --prefix qa/calls run widget
 ```
 
-The app URL must be a loopback origin. Running the guest test separately allows the chat and agent tests to run when guest calling is disabled.
+Use localhost for HTTP. LibreDesk accepts HTTP agent WebSockets on that development hostname only. Running the guest test separately allows the chat and agent tests to run when guest calling is disabled.
 
 ## Results
 

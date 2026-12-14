@@ -72,7 +72,7 @@ Gebruik de overlay met `docker-compose.yml` van de fork. De overlay verwacht nat
 
    Stel op een nieuw systeem zo nodig het wachtwoord in met `dc exec app ./libredesk --set-system-user-password --config /libredesk/config.toml` en meld je aan als `System`.
 
-Voor een lokale Linux-test maak je een kopie van het LiveKit-configuratiebestand met `rtc.node_ip: "127.0.0.1"`, `use_external_ip: false` en `turn.enabled: false`. Gebruik `LIBREDESK_CALLS__PUBLIC_URL=ws://127.0.0.1:7880` en open LibreDesk op `http://127.0.0.1:9000`. Zet `app.server.disable_secure_cookies=true` uitsluitend in die lokale testconfiguratie. De lokaal gemounte TLS-map mag in dat geval leeg zijn.
+Voor een lokale Linux-test maak je een kopie van het LiveKit-configuratiebestand met `rtc.node_ip: "127.0.0.1"`, `use_external_ip: false` en `turn.enabled: false`. Gebruik `LIBREDESK_CALLS__PUBLIC_URL=ws://127.0.0.1:7880` en open LibreDesk op `http://localhost:9000`. Zet `app.server.disable_secure_cookies=true` uitsluitend in die lokale testconfiguratie. De lokaal gemounte TLS-map mag in dat geval leeg zijn.
 
 ## RKE2 met één mediaworker
 

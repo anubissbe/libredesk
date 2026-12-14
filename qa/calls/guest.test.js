@@ -52,6 +52,9 @@ test('one-time ticket invite requires admission and connects guest media', { tim
   assert.ok(hostCode.length === 6 && hostCode === guestCode, 'Confirmation codes must match')
   await admit.click()
   await guest.page.locator('[data-testid="call-dock"][data-state="connected"]').waitFor()
+  const bounds = await callDock(guest.page).boundingBox()
+  assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= guest.page.viewportSize().height,
+    'Guest call controls must appear inside the viewport without scrolling')
   await host.keyboard.press('Escape')
   await host.getByTestId('call-compact').click()
   await proveMedia([host, guest.page], { video: true, name: 'ticket-guest-video' })
