@@ -3,11 +3,19 @@ import { useAppSettingsStore } from '@main/stores/appSettings'
 import { getI18n } from '@main/i18n'
 import { abortRouteScope } from '@main/api'
 
+import { features } from '@main/features/collab.js'
+
 const routes = [
   {
     path: '/',
     component: () => import('@main/OuterApp.vue'),
     children: [
+      {
+        path: 'guest/call',
+        name: 'guest-call',
+        component: () => import('@main/features/GuestCall.vue'),
+        meta: { title: 'Join call' }
+      },
       {
         path: '',
         name: 'login',
@@ -32,6 +40,20 @@ const routes = [
     path: '/',
     component: () => import('@main/App.vue'),
     children: [
+      {
+        path: 'chats/:thread?',
+        name: 'chats',
+        beforeEnter: () => features.chat || { name: 'inboxes' },
+        component: () => import('@main/features/chats/ChatsView.vue'),
+        meta: { title: 'Chats', hidePageHeader: true }
+      },
+      {
+        path: 'calls',
+        name: 'calls',
+        beforeEnter: () => features.calls || { name: 'inboxes' },
+        component: () => import('@main/features/calls/CallsView.vue'),
+        meta: { title: 'Calls', hidePageHeader: true }
+      },
       {
         path: 'contacts',
         name: 'contacts',
@@ -726,7 +748,7 @@ router.beforeEach((to, from, next) => {
   const titleKey = typeKey || to.meta?.titleKey
   const pageTitle = titleKey && i18n
     ? i18n.global.t(titleKey, to.meta?.titleCount || 1)
-    : ''
+    : to.meta?.title || ''
   document.title = `${pageTitle} - ${siteName}`
   next()
 })

@@ -177,6 +177,15 @@ CREATE TABLE roles (
 	CONSTRAINT constraint_roles_on_description CHECK (length(description) <= 300)
 );
 
+-- Reset only on a fresh, destructive install.
+DROP TABLE IF EXISTS call_seats CASCADE;
+DROP TABLE IF EXISTS call_requests CASCADE;
+DROP TABLE IF EXISTS call_rooms CASCADE;
+DROP TABLE IF EXISTS calls CASCADE;
+DROP TABLE IF EXISTS chat_messages CASCADE;
+DROP TABLE IF EXISTS chat_memberships CASCADE;
+DROP TABLE IF EXISTS chat_threads CASCADE;
+
 DROP TABLE IF EXISTS users CASCADE;
 CREATE TABLE users (
     id BIGSERIAL PRIMARY KEY,
@@ -1439,3 +1448,108 @@ INSERT INTO business_hours ("name", description, is_always_open, hours, holidays
 -- Default SLA policy
 INSERT INTO sla_policies ("name", description, first_response_time, resolution_time, next_response_time, notifications) VALUES
 ('Default', 'Default SLA policy, first response within 1 hour and resolution within 24 hours.', '1h', '24h', NULL, '[]'::jsonb);
+
+-- Collaboration. Kept in sync with the additive upgrade by TestCollaborationSchema.
+CREATE TABLE IF NOT EXISTS chat_threads (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    kind TEXT NOT NULL CHECK (kind IN ('direct', 'group')),
+    title TEXT NOT NULL DEFAULT '',
+    direct_low BIGINT REFERENCES users(id) ON DELETE CASCADE,
+    direct_high BIGINT REFERENCES users(id) ON DELETE CASCADE,
+    last_seq BIGINT NOT NULL DEFAULT 0 CHECK (last_seq >= 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    UNIQUE (direct_low, direct_high),
+    CHECK (
+        (kind = 'group' AND char_length(title) BETWEEN 1 AND 120
+            AND direct_low IS NULL AND direct_high IS NULL)
+        OR (kind = 'direct' AND title = '' AND direct_low IS NOT NULL
+            AND direct_high IS NOT NULL AND direct_low < direct_high)
+    )
+);
+
+-- Each rejoin starts a new period. Both sequence boundaries are inclusive.
+CREATE TABLE IF NOT EXISTS chat_memberships (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    thread_id UUID NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+    joined_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    joined_seq BIGINT NOT NULL CHECK (joined_seq > 0),
+    read_seq BIGINT NOT NULL CHECK (read_seq >= joined_seq - 1),
+    left_at TIMESTAMPTZ,
+    left_seq BIGINT,
+    CHECK ((left_at IS NULL) = (left_seq IS NULL)),
+    CHECK (left_seq >= read_seq)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS chat_memberships_current
+    ON chat_memberships(thread_id, user_id) WHERE left_at IS NULL;
+CREATE INDEX IF NOT EXISTS chat_memberships_user ON chat_memberships(user_id, thread_id);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+    thread_id UUID NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+    seq BIGINT NOT NULL CHECK (seq > 0),
+    author_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    client_msg_id UUID NOT NULL,
+    body TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 8000),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (thread_id, seq),
+    UNIQUE (thread_id, author_id, client_msg_id)
+);
+CREATE TABLE IF NOT EXISTS calls (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    thread_id UUID REFERENCES chat_threads(id) ON DELETE CASCADE,
+    conversation_id BIGINT REFERENCES conversations(id) ON DELETE CASCADE,
+    contact_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    host_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    mode TEXT NOT NULL CHECK (mode IN ('audio', 'video')),
+    state TEXT NOT NULL CHECK (state IN ('creating','ringing','active','ended','failed')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    ring_until TIMESTAMPTZ,
+    connected_at TIMESTAMPTZ,
+    alone_since TIMESTAMPTZ,
+    failure_since TIMESTAMPTZ,
+    unknown_since TIMESTAMPTZ,
+    ended_at TIMESTAMPTZ,
+    reason TEXT NOT NULL DEFAULT '',
+    revision BIGINT NOT NULL DEFAULT 0,
+    CHECK (num_nonnulls(thread_id, conversation_id) = 1),
+    CHECK ((state IN ('ended','failed')) = (ended_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS calls_open_thread ON calls(thread_id) WHERE ended_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS calls_open_ticket ON calls(conversation_id) WHERE ended_at IS NULL;
+CREATE INDEX IF NOT EXISTS calls_thread_history ON calls(thread_id, created_at DESC);
+-- Keep the room name until the provider confirms deletion, even when a
+-- ticket or thread deletion cascades to its calls.
+CREATE TABLE IF NOT EXISTS call_rooms (
+    room UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    call_id UUID UNIQUE REFERENCES calls(id) ON DELETE SET NULL
+);
+
+-- Store an idempotency key even for a start that reused an existing room.
+CREATE TABLE IF NOT EXISTS call_requests (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    request_id UUID NOT NULL,
+    call_id UUID NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, request_id)
+);
+
+-- A row may record an invitation decision, ticket staff access, a current seat
+-- or historical participation. Only a non-null session_id occupies capacity.
+CREATE TABLE IF NOT EXISTS call_seats (
+    call_id UUID NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    staff BOOLEAN NOT NULL DEFAULT FALSE,
+    declined BOOLEAN NOT NULL DEFAULT FALSE,
+    session_id UUID,
+    identity UUID,
+    reserved_at TIMESTAMPTZ,
+    expires_at TIMESTAMPTZ,
+    joined_at TIMESTAMPTZ,
+    present BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (call_id, user_id),
+    CHECK (NOT present OR (session_id IS NOT NULL AND joined_at IS NOT NULL)),
+    CHECK (session_id IS NULL OR identity IS NOT NULL)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS call_one_seat ON call_seats(user_id) WHERE session_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS call_ticket_staff ON call_seats(user_id, call_id) WHERE staff;

@@ -1,0 +1,102 @@
+name: LibreDesk chat and calls
+on:
+  push:
+    branches:
+      - feature/integrated-chat-calls
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: libredesk-calls-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    if: github.repository == 'anubissbe/libredesk' && github.ref == 'refs/heads/feature/integrated-chat-calls'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      db:
+        image: postgres:17-alpine
+        ports:
+          - 5432:5432
+        env:
+          POSTGRES_USER: libredesk
+          POSTGRES_PASSWORD: libredesk
+          POSTGRES_DB: libredesk_calls_test
+        options: >-
+          --health-cmd="pg_isready -U libredesk -d libredesk_calls_test"
+          --health-interval=5s --health-timeout=5s --health-retries=12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=3s --health-timeout=3s --health-retries=12
+    env:
+      LIBREDESK_TEST_DB_DSN: postgres://libredesk:libredesk@127.0.0.1:5432/libredesk_calls_test?sslmode=disable&connect_timeout=3
+      CYPRESS_INSTALL_BINARY: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+
+      - name: Test domains against PostgreSQL and build the server
+        run: |
+          go test -count=1 -race -v ./internal/chat ./internal/calls ./internal/rtc
+          go test -count=1 -v -run '^TestCollaboration' ./cmd
+          go build -o libredesk ./cmd
+      - name: Build both web apps and run the component tests
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec vitest run features/chats features/calls
+          pnpm build:main
+          pnpm build:widget
+          pnpm build:widget-loader
+      - name: Pack the schema, widget and agent app into the server
+        run: |
+          go install github.com/knadh/stuffbin/...
+          "$(go env GOPATH)/bin/stuffbin" -a stuff -in libredesk -out libredesk frontend/dist i18n schema.sql static/email-templates static/public static/widget.min.js:static/widget.js
+      - name: Install Chromium
+        working-directory: qa/calls
+        run: |
+          npm ci
+          npm exec -- playwright install --with-deps chromium
+
+      - name: Test private audio, group video and customer admission
+        env:
+          LIBREDESK_DB__HOST: 127.0.0.1
+          LIBREDESK_DB__DATABASE: libredesk_calls_test
+          LIBREDESK_REDIS__ADDRESS: 127.0.0.1:6379
+          LIBREDESK_APP__SERVER__ADDRESS: 127.0.0.1:9000
+          LIBREDESK_APP__SERVER__DISABLE_SECURE_COOKIES: 'true'
+          LIBREDESK_COLLABORATION__ENABLED: 'true'
+          LIBREDESK_CALLS__ENABLED: 'true'
+          LIBREDESK_CALLS__GUESTS: 'true'
+          LIBREDESK_CALLS__MAX_PARTICIPANTS: '3'
+          LIBREDESK_CALLS__PUBLIC_URL: ws://127.0.0.1:7880
+          LIBREDESK_CALLS__SERVICE_URL: http://127.0.0.1:7880
+          CALLS_BASE_URL: http://127.0.0.1:9000
+          DB_CONTAINER: ${{ job.services.db.id }}
+        run: bash qa/calls/ci.sh
+      - name: Save media counters only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collaboration-media-${{ github.run_id }}
+          path: qa/calls/test-results/*.json
+          retention-days: 7
+          if-no-files-found: warn

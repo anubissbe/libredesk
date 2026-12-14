@@ -29,10 +29,13 @@ func handleGetConfig(r *fastglue.Request) error {
 
 	// Filter to only include public fields needed for initial app load
 	publicSettings := map[string]any{
-		"app.lang":        settings["app.lang"],
-		"app.favicon_url": settings["app.favicon_url"],
-		"app.logo_url":    settings["app.logo_url"],
-		"app.site_name":   settings["app.site_name"],
+		"collaboration.enabled": app.collab != nil,
+		"calls.enabled":         app.collab != nil && app.collab.calls != nil,
+		"calls.guests":          app.collab != nil && app.collab.guests,
+		"app.lang":              settings["app.lang"],
+		"app.favicon_url":       settings["app.favicon_url"],
+		"app.logo_url":          settings["app.logo_url"],
+		"app.site_name":         settings["app.site_name"],
 	}
 
 	// Get all OIDC providers

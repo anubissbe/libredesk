@@ -74,7 +74,7 @@ function getVisitorTokenForMerge() {
   return vt
 }
 
-const http = axios.create({
+export const http = axios.create({
   timeout: 10000,
   responseType: 'json'
 })

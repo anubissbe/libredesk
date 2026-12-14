@@ -1,0 +1,18 @@
+# Bind de HTTPS-proxy op het webadres. TURN/TLS bindt op het media-adres.
+desk.example.org {
+	bind 192.0.2.10
+	reverse_proxy 127.0.0.1:9000 {
+		header_up X-Client-IP {remote_host}
+	}
+}
+
+rtc.example.org {
+	bind 192.0.2.10
+	@signal path /rtc /rtc/*
+	handle @signal {
+		reverse_proxy 127.0.0.1:7880
+	}
+	handle {
+		respond 404
+	}
+}

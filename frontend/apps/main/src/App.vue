@@ -51,6 +51,17 @@
           "
         >
           <ConnectionBanner />
+          <nav
+            v-if="isMobile && (route.name === 'chats' || route.name === 'calls')"
+            aria-label="Workspace"
+            class="flex shrink-0 items-center gap-1 border-b border-border px-2 text-sm font-medium"
+          >
+            <RouterLink class="px-3 py-3" :to="{ name: 'inboxes' }">{{ t('globals.terms.inbox', 2) }}</RouterLink>
+            <RouterLink class="px-3 py-3" active-class="text-primary underline underline-offset-4" to="/chats">
+              Chats <span v-if="features.unread">({{ features.unread }})</span>
+            </RouterLink>
+            <RouterLink v-if="features.calls" class="px-3 py-3" active-class="text-primary underline underline-offset-4" to="/calls">Calls</RouterLink>
+          </nav>
 
           <!-- Show admin banner only in admin routes -->
           <AdminBanner v-if="route.path.startsWith('/admin')" />
@@ -65,6 +76,8 @@
       </Sidebar>
     </div>
   </div>
+
+  <CallDock v-if="features.calls && userStore.userID" />
 
   <!-- Command box -->
   <Command />
@@ -82,9 +95,10 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { features, monitorUnread } from './features/collab.js'
 import { useStorage } from '@vueuse/core'
-import { RouterView } from 'vue-router'
+import { RouterLink, RouterView } from 'vue-router'
 import { useUserStore } from './stores/user'
 import { initWS } from './websocket.js'
 import { EMITTER_EVENTS } from './constants/emitterEvents.js'
@@ -135,6 +149,7 @@ import { useIsMobile } from '@shared-ui/composables'
 import api from '@main/api'
 import { usePushNotifications } from '@/composables/usePushNotifications'
 
+const CallDock = defineAsyncComponent(() => import('./features/calls/CallDock.vue'))
 const route = useRoute()
 const emitter = useEmitter()
 const isMobile = useIsMobile()
@@ -142,6 +157,7 @@ const isMobile = useIsMobile()
 // Remember last inbox path so navigating back from admin/contacts/reports restores it
 const lastInboxPath = useStorage('lastInboxPath', '')
 const userStore = useUserStore()
+monitorUnread(userStore, route)
 const conversationStore = useConversationStore()
 watch(
   () => route.path,

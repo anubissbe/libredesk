@@ -97,6 +97,7 @@ const (
 
 // App is the global app context which is passed and injected in the http handlers.
 type App struct {
+	collab             *collaboration
 	proactive          *proactive.Manager
 	ctx                context.Context
 	fs                 stuffbin.FileSystem
@@ -362,6 +363,10 @@ func main() {
 		wsHub:            wsHub,
 	}
 	app.consts.Store(constants)
+	app.collab = initCollaboration(app)
+	if app.collab != nil && app.collab.calls != nil {
+		go app.collab.reconcile(app)
+	}
 
 	waClient.SetAuthErrorHook(makeWhatsAppAuthErrorHook(app))
 	if err := ensureWhatsAppIngester(app); err != nil {

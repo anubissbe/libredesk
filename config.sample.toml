@@ -204,3 +204,18 @@ requests_per_minute = 100
 [rate_limit.media]
 enabled = true
 requests_per_minute = 300
+
+# Private chats and groups within the agent workspace. Upgrade the DB first.
+[collaboration]
+enabled = false
+
+# Optional self-hosted media. Use environment variables for the provider key pair.
+# LIBREDESK_CALLS__API_KEY and LIBREDESK_CALLS__API_SECRET (at least 32 bytes).
+# The server connects to service_url, browsers use public_url.
+[calls]
+enabled = false
+guests = false
+# Maximum number of people per room, including the host (2-20).
+max_participants = 20
+service_url = "http://livekit:7880"
+public_url = "wss://rtc.example.org"

@@ -67,6 +67,8 @@ export class WebSocketClient {
     this.setupPing()
     this.flushMessageQueue()
     if (wasReconnect) {
+      window.dispatchEvent(new CustomEvent('ld:collab', { detail: { type: 'reconnect' } }))
+      window.dispatchEvent(new CustomEvent('ld:collab', { detail: { type: 'call.updated' } }))
       // RESUB!
       const uuids = this.convStore.conversations.data?.map(c => c.uuid) || []
       this.subscribeListReplace(uuids)
@@ -87,6 +89,12 @@ export class WebSocketClient {
       }
 
       const data = JSON.parse(event.data)
+      if (data.type === 'chat.updated' || data.type === 'call.updated') {
+        window.dispatchEvent(new CustomEvent('ld:collab', {
+          detail: { type: data.type, thread_id: data.data?.thread_id, call_id: data.data?.call_id }
+        }))
+        return
+      }
       const handlers = {
         [WS_EVENT.NEW_MESSAGE]: () => {
           const uuid = data.data.conversation_uuid

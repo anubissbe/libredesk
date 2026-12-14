@@ -17,6 +17,12 @@
         </span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
+        <TicketCall
+          v-if="features.chat && conversationStore.current?.uuid"
+          :key="conversationStore.current.uuid"
+          :ticket="conversationStore.current.uuid"
+          :can-call="features.guests && userStore.can(perms.MESSAGES_WRITE)"
+        />
         <Button
           type="button"
           variant="ghost"
@@ -108,6 +114,8 @@
 </template>
 
 <script setup>
+import TicketCall from '@main/features/TicketCall.vue'
+import { features } from '@main/features/collab.js'
 const MOBILE_ICON_BUTTON_CLASS = 'w-11 h-11 lg:w-8 lg:h-8 p-0'
 
 import { computed, ref, onMounted, onUnmounted } from 'vue'

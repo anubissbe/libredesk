@@ -5,10 +5,17 @@
         <SidebarMenuButton asChild :isActive="item.isActive">
           <router-link
             :to="item.to"
+            :data-testid="'nav-' + item.key"
+            class="relative"
             :aria-label="item.label"
             :aria-current="item.isActive ? 'page' : undefined"
           >
             <component :is="item.icon" aria-hidden="true" />
+            <span
+              v-if="item.key === 'chats' && features.unread"
+              class="absolute right-0 top-0 rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground"
+              :aria-label="features.unread + ' unread messages'"
+            >{{ features.unread > 99 ? '99+' : features.unread }}</span>
             <span v-if="variant === 'drawer'">{{ item.label }}</span>
           </router-link>
         </SidebarMenuButton>
@@ -25,7 +32,8 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useStorage } from '@vueuse/core'
-import { Inbox, Shield, FileLineChart, BookUser } from 'lucide-vue-next'
+import { features } from '@main/features/collab.js'
+import { MessageSquareText, Phone, Inbox, Shield, FileLineChart, BookUser } from 'lucide-vue-next'
 import { SidebarMenuButton, SidebarMenuItem } from '@shared-ui/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useIsMobile } from '@shared-ui/composables'
@@ -58,6 +66,22 @@ const items = computed(() =>
       to: inboxTarget.value,
       isActive: route.path.startsWith('/inboxes'),
       show: true
+    },
+    {
+      key: 'chats',
+      icon: MessageSquareText,
+      label: 'Chats',
+      to: { name: 'chats' },
+      isActive: route.name === 'chats',
+      show: features.chat
+    },
+    {
+      key: 'calls',
+      icon: Phone,
+      label: 'Calls',
+      to: { name: 'calls' },
+      isActive: route.name === 'calls',
+      show: features.calls
     },
     {
       key: 'contacts',

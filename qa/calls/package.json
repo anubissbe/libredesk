@@ -1,0 +1,14 @@
+{
+  "name": "libredesk-calls-qa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke": "node --test calls.test.js",
+    "guest": "node --test guest.test.js",
+    "widget": "node --test widget.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.64.1"
+  }
+}

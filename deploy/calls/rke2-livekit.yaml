@@ -1,0 +1,125 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: livekit
+  namespace: libredesk-media
+data:
+  livekit.yaml: |
+    port: 7880
+    bind_addresses: ["0.0.0.0"]
+    log_level: info
+    rtc:
+      tcp_port: 7881
+      udp_port: 7882
+      use_external_ip: false
+      node_ip: "192.0.2.20" # Publiek IPv4-adres van de mediaworker.
+    redis:
+      address: livekit-redis.libredesk-media.svc.cluster.local:6379
+    key_file: /etc/livekit/keys/keys.yaml
+    room:
+      auto_create: false
+    turn:
+      enabled: true
+      domain: turn.example.org
+      udp_port: 3478
+      tls_port: 443
+      cert_file: /etc/livekit/tls/tls.crt
+      key_file: /etc/livekit/tls/tls.key
+    # webhook:
+    #   api_key: <API_KEY>
+    #   urls: ["http://libredesk.libredesk.svc.cluster.local:9000/api/v1/integrations/livekit/events"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: livekit
+  namespace: libredesk-media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: livekit
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: livekit
+    spec:
+      nodeSelector:
+        kubernetes.io/os: linux
+        calls.libredesk.io/media: "true"
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      terminationGracePeriodSeconds: 300
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: livekit
+          image: livekit/livekit-server:v1.14.0@sha256:b0d5e14b41154c43a4b0128f58f82be2aa2ed1eaddbc4bb9aec2913b4fc23df2
+          args: ["--config", "/etc/livekit/config/livekit.yaml"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              add: ["NET_BIND_SERVICE"]
+          ports:
+            - name: signal
+              containerPort: 7880
+            - name: ice-tcp
+              containerPort: 7881
+            - name: ice-udp
+              containerPort: 7882
+              protocol: UDP
+            - name: turn-udp
+              containerPort: 3478
+              protocol: UDP
+            - name: turn-tls
+              containerPort: 443
+          readinessProbe:
+            httpGet:
+              path: /
+              port: signal
+            periodSeconds: 5
+          volumeMounts:
+            - name: config
+              mountPath: /etc/livekit/config
+              readOnly: true
+            - name: keys
+              mountPath: /etc/livekit/keys
+              readOnly: true
+            - name: turn-tls
+              mountPath: /etc/livekit/tls
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: livekit
+        - name: keys
+          secret:
+            secretName: livekit-keys
+            defaultMode: 0440
+        - name: turn-tls
+          secret:
+            secretName: livekit-turn-tls
+            defaultMode: 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: livekit
+  namespace: libredesk-media
+spec:
+  selector:
+    app.kubernetes.io/name: livekit
+  ports:
+    - name: signal
+      port: 7880
+      targetPort: signal

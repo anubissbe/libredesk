@@ -1,7 +1,7 @@
 import axios from 'axios'
 import qs from 'qs'
 
-const http = axios.create({
+export const http = axios.create({
   timeout: 10000,
   responseType: 'json'
 })

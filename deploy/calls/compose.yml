@@ -1,0 +1,55 @@
+services:
+  app:
+    image: ${LIBREDESK_IMAGE:?Set LIBREDESK_IMAGE to a build of your LibreDesk fork}
+    ports: !override
+      - "127.0.0.1:9000:9000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      LIBREDESK_COLLABORATION__ENABLED: ${LIBREDESK_COLLABORATION__ENABLED:-true}
+      LIBREDESK_CALLS__ENABLED: ${LIBREDESK_CALLS__ENABLED:-true}
+      LIBREDESK_CALLS__GUESTS: ${LIBREDESK_CALLS__GUESTS:-false}
+      LIBREDESK_CALLS__SERVICE_URL: http://host.docker.internal:7880
+      LIBREDESK_CALLS__PUBLIC_URL: ${LIBREDESK_CALLS__PUBLIC_URL:?Set LIBREDESK_CALLS__PUBLIC_URL}
+      LIBREDESK_CALLS__API_KEY: ${LIBREDESK_CALLS__API_KEY:?Set LIBREDESK_CALLS__API_KEY}
+      LIBREDESK_CALLS__API_SECRET: ${LIBREDESK_CALLS__API_SECRET:?Set LIBREDESK_CALLS__API_SECRET}
+
+  livekit:
+    image: livekit/livekit-server:v1.14.0@sha256:b0d5e14b41154c43a4b0128f58f82be2aa2ed1eaddbc4bb9aec2913b4fc23df2
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      livekit-redis:
+        condition: service_healthy
+    command: ["--config", "/etc/livekit/livekit.yaml"]
+    stop_grace_period: 5m
+    volumes:
+      - type: bind
+        source: ${LIVEKIT_CONFIG_DIR:?Set LIVEKIT_CONFIG_DIR}/livekit.yaml
+        target: /etc/livekit/livekit.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${LIVEKIT_CONFIG_DIR:?Set LIVEKIT_CONFIG_DIR}/keys.yaml
+        target: /etc/livekit/keys.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${LIVEKIT_CONFIG_DIR:?Set LIVEKIT_CONFIG_DIR}/tls
+        target: /etc/livekit/tls
+        read_only: true
+        bind:
+          create_host_path: false
+
+  livekit-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 10

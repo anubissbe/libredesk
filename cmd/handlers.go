@@ -371,6 +371,8 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.POST("/api/v1/notifications/push-subscriptions", auth(handleCreatePushSubscription))
 	g.DELETE("/api/v1/notifications/push-subscriptions", auth(handleDeletePushSubscription))
 
+	initCollaborationRoutes(g)
+
 	// WebSocket.
 	g.GET("/ws", auth(func(r *fastglue.Request) error {
 		return handleWS(r, hub)

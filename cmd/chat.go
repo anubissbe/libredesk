@@ -97,6 +97,7 @@ type handoffFormReq struct {
 }
 
 type chatSettingsResponse struct {
+	CallsEnabled         bool      `json:"calls_enabled,omitempty"`
 	Campaigns            *struct{} `json:"campaigns,omitempty"`
 	HasCampaigns         bool      `json:"has_campaigns"`
 	CampaignDelaySeconds int       `json:"campaign_delay_seconds"`
@@ -144,6 +145,7 @@ func handleGetChatSettings(r *fastglue.Request) error {
 	}
 
 	response := chatSettingsResponse{
+		CallsEnabled:         app.collab != nil && app.collab.guests,
 		Config:               config,
 		HasCampaigns:         slices.ContainsFunc(config.Campaigns, func(c proactive.Campaign) bool { return c.Enabled }),
 		CampaignDelaySeconds: earliestCampaignDelay(config.Campaigns),

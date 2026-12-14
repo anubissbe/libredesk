@@ -2,6 +2,11 @@
   <div class="flex flex-col h-full">
     <!-- Chat header -->
     <ChatHeader @goBack="goBack" @error="handleError" />
+    <WidgetCall
+      v-if="config?.calls_enabled && chatStore.currentConversation?.uuid && !isConversationClosed"
+      :key="chatStore.currentConversation.uuid"
+      :ticket="chatStore.currentConversation.uuid"
+    />
 
     <ProactiveMessage
       v-if="showPreChatForm && proactive.pending"
@@ -54,6 +59,7 @@ import { handleHTTPError } from '@shared-ui/utils/http.js'
 import api, { saveSession } from '@widget/api/index.js'
 import WidgetError from '@widget/components/WidgetError.vue'
 import ChatHeader from '@widget/components/ChatHeader.vue'
+import WidgetCall from '@widget/components/WidgetCall.vue'
 import ChatMessages from '@widget/components/ChatMessages.vue'
 import MessageInput from '@widget/components/MessageInput.vue'
 import PreChatForm from '@widget/components/PreChatForm.vue'

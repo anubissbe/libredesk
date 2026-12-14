@@ -1,0 +1,26 @@
+port: 7880
+# Houd 7880 via de hostfirewall binnen bereik van loopback en LibreDesk.
+bind_addresses: ["0.0.0.0"]
+log_level: info
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false
+  node_ip: "192.0.2.20" # Publiek IPv4-adres voor ICE en TURN/UDP.
+redis:
+  address: 127.0.0.1:6380
+key_file: /etc/livekit/keys.yaml
+room:
+  auto_create: false
+turn:
+  enabled: true
+  domain: turn.example.org
+  bind_addresses: ["192.0.2.20"] # IPv4-adres op de host. Achter DNAT is dit het lokale adres.
+  udp_port: 3478
+  tls_port: 443
+  cert_file: /etc/livekit/tls/tls.crt
+  key_file: /etc/livekit/tls/tls.key
+# Optioneel. Vervang <API_KEY> door de sleutel uit keys.yaml.
+# webhook:
+#   api_key: <API_KEY>
+#   urls: ["http://127.0.0.1:9000/api/v1/integrations/livekit/events"]

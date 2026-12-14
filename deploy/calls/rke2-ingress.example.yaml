@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: livekit-signal
+  namespace: libredesk-media
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [rtc.example.org]
+      secretName: livekit-signal-tls
+  rules:
+    - host: rtc.example.org
+      http:
+        paths:
+          - path: /rtc
+            pathType: Prefix
+            backend:
+              service:
+                name: livekit
+                port:
+                  name: signal

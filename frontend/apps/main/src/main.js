@@ -8,6 +8,7 @@ import api from './api'
 import '@shared-ui/assets/styles/main.scss'
 import '@shared-ui/utils/string.js'
 import Root from './Root.vue'
+import { configureCollaboration } from './features/collab.js'
 
 const setFavicon = (url) => {
   let link = document.createElement("link")
@@ -18,6 +19,7 @@ const setFavicon = (url) => {
 
 async function initApp () {
   const config = (await api.getConfig()).data.data
+  configureCollaboration(config)
   const emitter = mitt()
   const lang = config['app.lang'] || 'en-US'
   const langMessages = await api.getLanguage(lang)
@@ -48,7 +50,7 @@ async function initApp () {
   settingsStore.setPublicConfig(config)
 
   try {
-    await settingsStore.fetchSettings('general')
+    if (location.pathname !== '/guest/call') await settingsStore.fetchSettings('general')
   } catch (error) {
     // Pass
   }
